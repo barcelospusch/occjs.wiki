@@ -14,6 +14,6 @@ console.log(await asteroid.byName("Chariklo"));
 console.log(await prediction.byName("Chariklo", { limit: 5 }));
 ```
 
-Use `prediction.getPrediction(id)` para obter um evento específico. Consulte [Mapas de predição](Mapas-de-predicao.md) para visualizar a trajetória da sombra.
+Use `prediction.getPrediction(id)` para obter um evento específico. Consulte [Mapas de predição](Mapas-de-predicao) para visualizar a trajetória da sombra.
 
 O [README do repositório](https://github.com/barcelospusch/occjs#readme) inclui exemplos de filtros geográficos, relatórios e previsão do tempo.
