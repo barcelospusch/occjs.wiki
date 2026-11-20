@@ -1,88 +1,53 @@
-# Mapas de predição
+# Visibilidade geográfica
 
-| Função | Resultado |
-| --- | --- |
-| `generateGlobalMap` | HTML com globo ortográfico, fronteiras, grade e região noturna. |
-| `generateInteractiveMap` | HTML com mapa Leaflet, zoom, deslocamento, botão para restaurar a vista e horários nos marcadores. |
-| `generateMap` | Metadados e URL da imagem gerada pelo LIneA, com download opcional no Node.js. |
+Na raiz do repositório, execute `node examples/visibilidade.js`. Os blocos abaixo seguem a ordem do arquivo.
 
-As duas visualizações HTML exibem a linha central da sombra, o instante de máxima aproximação (CA), marcadores em intervalos de 60 segundos e o sentido do movimento. Ambas aceitam um ID, um hash ou um objeto com `date_time` e `occ_path_coeff`.
+### Filtro remoto
 
-## Globo ortográfico e mapa Leaflet
-
-Execute `node examples/mapas-html.js` para gerar os dois mapas com uma trajetória sintética. Passe o ID ou hash como argumento para usar uma predição do LIneA.
+O LIneA pode restringir a consulta por localização, raio em quilômetros e lado noturno.
 
 ```js
-import { writeFile } from "node:fs/promises";
-import { generateGlobalMap, generateInteractiveMap, Prediction } from "@occjs/occjs";
+import { getPredictions } from "@occjs/occjs";
 
-const id = process.argv[2];
-const prediction = id ? await new Prediction().getPrediction(id) : {
-  date_time: "2026-11-12T03:00:00Z",
-  occ_path_coeff: {
-    t0: "2026-11-12T03:00:00Z",
-    t1: "2026-11-12T03:06:00Z",
-    coeff_latitude: [0.1, -23.55],
-    coeff_longitude: [0.06, -46.63],
-  },
+const candidates = await getPredictions({
+  latitude: -23.55,
+  longitude: -46.63,
+  radius: 300,
+  nighttime: true,
+  limit: 10,
+});
+console.log(candidates);
+```
+
+### Filtro local e cálculo da trajetória
+
+`geofilter` usa os coeficientes já presentes em cada predição. O exemplo usa um evento sintético para que os cálculos locais possam ser reproduzidos.
+
+```js
+import {
+  geofilter, visibilityFromCoeff, buildPathFromCoeff, calculatePathVisibility,
+  isNighttime, pathArc, polyval,
+} from "@occjs/occjs";
+
+const latitude = -23.55;
+const longitude = -46.63;
+const radius = 300;
+const dateTime = "2026-11-12T03:00:00Z";
+const coeff = {
+  t0: dateTime,
+  t1: "2026-11-12T03:03:00Z",
+  coeff_latitude: [0.01, latitude],
+  coeff_longitude: [0.02, longitude],
 };
-
-await writeFile("global.html", await generateGlobalMap(prediction));
-await writeFile("interactive.html", await generateInteractiveMap(prediction));
+const events = [{ date_time: dateTime, occ_path_coeff: coeff }];
+console.log(geofilter(events, { latitude, longitude, radius, checkNighttime: false }));
+console.log(geofilter(events, latitude, longitude, radius, { checkNighttime: false }));
+console.log(visibilityFromCoeff({
+  latitude, longitude, radius, dateTime, occPathCoeff: coeff, checkNighttime: false,
+}));
+const points = buildPathFromCoeff(coeff.coeff_longitude, coeff.coeff_latitude, coeff.t0, coeff.t1, 301);
+console.log(calculatePathVisibility(latitude, longitude, points, radius));
+console.log(isNighttime(latitude, longitude, dateTime));
+console.log(pathArc(latitude, longitude, -22.90, -43.17)); // km
+console.log(polyval(coeff.coeff_longitude, 60)); // longitude aos +60 s
 ```
-
-Abra os arquivos no navegador com conexão à internet. O globo usa D3, TopoJSON e as fronteiras do World Atlas. O mapa interativo carrega Leaflet via CDN e usa o mapa-base do OpenStreetMap.
-
-## Dados e coordenadas
-
-O campo `occ_path_coeff` aceita um objeto ou uma string JSON. A visualização usa `coeff_latitude`, `coeff_longitude`, `t0` e `t1`. Os horários nos marcadores estão em UTC. O instante de CA corresponde ao deslocamento zero em relação a `date_time`.
-
-Ao passar um ID ou hash, use `{ baseUrl }` como segundo argumento para consultar outra instância da API. Passe a mesma predição às duas funções para reaproveitar a consulta.
-
-## Imagem gerada pelo LIneA
-
-Execute `node examples/generate_pred_map.js` para buscar uma predição do Chariklo e obter os metadados da imagem. O trecho abaixo mostra também o download para uma pasta no Node.js.
-
-```js
-import { generateMap } from "@occjs/occjs";
-
-const image = await generateMap("ID_DO_EVENTO", {
-  path: "./maps",
-  onProgress: (index, total) => console.log(index, total),
-});
-console.log(image.url, image.localPath);
-```
-
-
-## Tiles bloqueados com erro 403
-
-O mapa define `strict-origin-when-cross-origin` no HTML e nas imagens da camada Leaflet para permitir que o navegador envie a origem da aplicação no cabeçalho `Referer`. O cache HTTP permanece sob controle do navegador. A camada aguarda o fim do deslocamento para solicitar novos tiles.
-
-Sirva o HTML por HTTP/HTTPS. Na raiz do projeto, execute `python -m http.server 8000` e abra `http://localhost:8000/interactive.html`. Arquivos abertos por `file://`, documentos `data:` e iframes com origem opaca podem ficar sem uma origem HTTP válida para identificar a aplicação.
-
-Para incorporar em outro projeto, hospede o HTML gerado em uma rota e use essa URL no iframe.
-
-```html
-<iframe
-  src="/maps/interactive.html"
-  title="Caminho da sombra"
-  referrerpolicy="strict-origin-when-cross-origin"
-  style="width: 100%; height: 600px; border: 0"
-></iframe>
-```
-
-Se o iframe usar `sandbox`, permita scripts e preserve uma origem HTTP válida. Confira no painel Network do navegador o `Referer` da requisição a `tile.openstreetmap.org`. Extensões de privacidade, proxies e o projeto hospedeiro também podem remover esse cabeçalho. Uma resposta 403 pode ter outras causas, como bloqueio por tráfego ou falta de atribuição.
-
-A API também permite configurar um provedor contratado ou hospedado pela aplicação. Substitua a URL ilustrativa abaixo pela URL real e inclua a atribuição exigida pelo provedor.
-
-```js
-const html = await generateInteractiveMap(prediction, {
-  tileLayer: {
-    url: "https://maps.example.org/{z}/{x}/{y}.png",
-    attribution: "© Seu provedor e respectivos contribuidores",
-    maxZoom: 18,
-  },
-});
-```
-
-A atribuição deve ser visível. O serviço padrão exige identificação válida, respeito ao cache e solicitações limitadas à visualização interativa. Consulte as [causas de bloqueio](https://wiki.openstreetmap.org/wiki/Blocked_tiles) e a [política de tiles](https://operations.osmfoundation.org/policies/tiles/).
