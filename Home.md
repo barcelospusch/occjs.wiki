@@ -2,12 +2,12 @@
 
 O occjs consulta predições de ocultações estelares e dados de corpos menores pela API do LIneA Solar System Portal. Cada guia inclui código e indica como executar o exemplo no repositório.
 
-- [Primeiros passos](Primeiros-passos.md)
-- [Predições de ocultação](Predicoes.md)
-- [Catálogo de asteroides](Asteroides.md)
-- [Visibilidade geográfica](Visibilidade-geografica.md)
-- [Mapas de predição](Mapas-de-predicao.md)
-- [Previsão do tempo](Previsao-do-tempo.md)
-- [Relatórios IOTA e CORA](Relatorios.md)
-- [Carta celeste](Carta-celeste.md)
-- [Configuração, API de baixo nível e erros](API-e-erros.md)
+- [Primeiros passos](Primeiros-passos)
+- [Predições de ocultação](Predicoes)
+- [Catálogo de asteroides](Asteroides)
+- [Visibilidade geográfica](Visibilidade-geografica)
+- [Mapas de predição](Mapas-de-predicao)
+- [Previsão do tempo](Previsao-do-tempo)
+- [Relatórios IOTA e CORA](Relatorios)
+- [Carta celeste](Carta-celeste)
+- [Configuração, API de baixo nível e erros](API-e-erros)
